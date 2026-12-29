@@ -1,0 +1,334 @@
+import os, textwrap, zipfile, json
+
+base = "/mnt/data/snow-shadow-business-os-2090"
+os.makedirs(base + "/netlify/functions", exist_ok=True)
+
+files = {}
+
+files["index.html"] = r'''<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#07111f">
+  <meta name="description" content="SNOW SHADOW BUSINESS OS 2090 — a modern workspace for running a business.">
+  <title>SNOW SHADOW BUSINESS OS 2090</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#" aria-label="Snow Shadow home">
+        <span class="brand-mark">S<span>S</span></span>
+        <span><b>SNOW SHADOW</b><small>BUSINESS OS <em>2090</em></small></span>
+      </a>
+      <div class="workspace-switch"><span class="workspace-dot"></span><span id="workspaceName">My Workspace</span><span class="chevron">⌄</span></div>
+      <p class="nav-label">WORKSPACE</p>
+      <nav class="nav">
+        <button class="nav-item active" data-view="overview"><span>◫</span> Overview</button>
+        <button class="nav-item" data-view="sales"><span>↗</span> Sales</button>
+        <button class="nav-item" data-view="products"><span>▦</span> Products & stock</button>
+        <button class="nav-item" data-view="customers"><span>♙</span> Customers</button>
+        <button class="nav-item" data-view="invoices"><span>▤</span> Invoices</button>
+        <button class="nav-item" data-view="reports"><span>⌁</span> Reports</button>
+      </nav>
+      <p class="nav-label">PREFERENCES</p>
+      <nav class="nav">
+        <button class="nav-item" data-view="settings"><span>⚙</span> Settings</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="help-card"><div class="help-icon">✦</div><b>Build with clarity.</b><p>Your business, organised in one calm workspace.</p></div>
+        <div class="user-mini"><div class="avatar" id="userAvatar">SS</div><div><b id="userName">Workspace owner</b><small id="syncLabel">Local demo mode</small></div><button id="signOutBtn" title="Sign out" aria-label="Sign out">↗</button></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="mobile-menu" id="menuBtn" aria-label="Open menu">☰</button>
+        <div class="crumb"><span>Workspace</span><b>/</b><strong id="pageName">Overview</strong></div>
+        <div class="top-actions"><span class="status-pill"><i></i><span id="modeLabel">DEMO WORKSPACE</span></span><button class="icon-btn" id="themeBtn" title="Toggle theme">◐</button><button class="primary small" data-open="saleModal">＋ New sale</button></div>
+      </header>
+
+      <section class="page active" id="view-overview">
+        <div class="welcome-row"><div><p class="eyebrow">YOUR BUSINESS AT A GLANCE</p><h1>Good work starts<br><span>with a clear view.</span></h1><p class="sub">Here’s what’s happening in your workspace today.</p></div><div class="date-chip" id="todayLabel"></div></div>
+        <div class="stats-grid">
+          <article class="stat-card"><div class="stat-top"><span>Total revenue</span><span class="stat-icon blue">↗</span></div><strong id="statRevenue">$0.00</strong><small class="muted">Recorded sales</small></article>
+          <article class="stat-card"><div class="stat-top"><span>Sales</span><span class="stat-icon violet">▤</span></div><strong id="statSales">0</strong><small class="muted">Transactions recorded</small></article>
+          <article class="stat-card"><div class="stat-top"><span>Products</span><span class="stat-icon cyan">▦</span></div><strong id="statProducts">0</strong><small class="muted">Items in your catalogue</small></article>
+          <article class="stat-card"><div class="stat-top"><span>Customers</span><span class="stat-icon orange">♙</span></div><strong id="statCustomers">0</strong><small class="muted">People in your records</small></article>
+        </div>
+        <div class="content-grid">
+          <article class="panel revenue-panel"><div class="panel-head"><div><h2>Revenue activity</h2><p class="muted">Your latest recorded sales</p></div><button class="text-btn" data-view="sales">View sales →</button></div><div class="chart-wrap"><div class="chart-y"><span>Top</span><span>Mid</span><span>Low</span></div><div class="chart" id="revenueChart"><div class="empty-chart">Add your first sale to see activity here.</div></div></div></article>
+          <article class="panel"><div class="panel-head"><div><h2>Stock watch</h2><p class="muted">Products that need attention</p></div><button class="text-btn" data-view="products">All products →</button></div><div id="stockWatch" class="stack-list"><div class="empty-state">Your stock list is ready when you are.</div></div></article>
+        </div>
+        <article class="panel quick-panel"><div><h2>Make a move</h2><p class="muted">Shortcuts for your daily operations.</p></div><div class="quick-actions"><button data-open="saleModal"><span>↗</span><b>Record a sale</b><small>Track new income</small></button><button data-open="productModal"><span>▦</span><b>Add a product</b><small>Update your catalogue</small></button><button data-open="customerModal"><span>♙</span><b>Add a customer</b><small>Grow your contacts</small></button><button data-view="invoices"><span>▤</span><b>View invoices</b><small>Review documents</small></button></div></article>
+      </section>
+
+      <section class="page" id="view-sales"><div class="page-heading"><div><p class="eyebrow">TRANSACTIONS</p><h1>Sales</h1><p class="sub">Keep a clean record of the money coming in.</p></div><button class="primary" data-open="saleModal">＋ Record sale</button></div><div class="panel table-panel"><div class="table-toolbar"><input id="salesSearch" placeholder="Search sales…" aria-label="Search sales"><span class="muted" id="salesCount">0 records</span></div><div class="table-scroll"><table><thead><tr><th>REFERENCE</th><th>DESCRIPTION</th><th>DATE</th><th>STATUS</th><th class="right">AMOUNT</th><th></th></tr></thead><tbody id="salesTable"></tbody></table></div></div></section>
+
+      <section class="page" id="view-products"><div class="page-heading"><div><p class="eyebrow">CATALOGUE</p><h1>Products & stock</h1><p class="sub">Know what you have and what needs restocking.</p></div><button class="primary" data-open="productModal">＋ Add product</button></div><div class="panel table-panel"><div class="table-toolbar"><input id="productsSearch" placeholder="Search products…" aria-label="Search products"><span class="muted" id="productsCount">0 products</span></div><div class="table-scroll"><table><thead><tr><th>PRODUCT</th><th>SKU</th><th>PRICE</th><th>IN STOCK</th><th>STATUS</th><th></th></tr></thead><tbody id="productsTable"></tbody></table></div></div></section>
+
+      <section class="page" id="view-customers"><div class="page-heading"><div><p class="eyebrow">RELATIONSHIPS</p><h1>Customers</h1><p class="sub">Keep important customer details in one place.</p></div><button class="primary" data-open="customerModal">＋ Add customer</button></div><div class="panel table-panel"><div class="table-toolbar"><input id="customersSearch" placeholder="Search customers…" aria-label="Search customers"><span class="muted" id="customersCount">0 customers</span></div><div class="table-scroll"><table><thead><tr><th>CUSTOMER</th><th>EMAIL</th><th>PHONE</th><th>ADDED</th><th></th></tr></thead><tbody id="customersTable"></tbody></table></div></div></section>
+
+      <section class="page" id="view-invoices"><div class="page-heading"><div><p class="eyebrow">DOCUMENTS</p><h1>Invoices</h1><p class="sub">Create printable invoices from your business records.</p></div><button class="primary" id="newInvoiceBtn">＋ Create invoice</button></div><div class="panel table-panel"><div class="table-scroll"><table><thead><tr><th>INVOICE</th><th>CUSTOMER</th><th>DATE</th><th>STATUS</th><th class="right">TOTAL</th><th></th></tr></thead><tbody id="invoicesTable"></tbody></table></div></div></section>
+
+      <section class="page" id="view-reports"><div class="page-heading"><div><p class="eyebrow">INSIGHTS</p><h1>Reports</h1><p class="sub">Understand the activity you have recorded.</p></div><button class="secondary" id="exportBtn">↓ Export CSV</button></div><div class="stats-grid report-stats"><article class="stat-card"><span class="muted">Revenue</span><strong id="reportRevenue">$0.00</strong></article><article class="stat-card"><span class="muted">Average sale</span><strong id="reportAverage">$0.00</strong></article><article class="stat-card"><span class="muted">Low-stock items</span><strong id="reportLow">0</strong></article><article class="stat-card"><span class="muted">Customer records</span><strong id="reportCustomers">0</strong></article></div><div class="panel"><h2>Business snapshot</h2><p class="muted" id="reportSummary">Start recording business activity to build your report.</p></div></section>
+
+      <section class="page" id="view-settings"><div class="page-heading"><div><p class="eyebrow">WORKSPACE CONTROL</p><h1>Settings</h1><p class="sub">Configure the identity and storage for your workspace.</p></div></div><div class="settings-grid"><article class="panel settings-card"><h2>Business profile</h2><p class="muted">These details appear on your workspace and invoices.</p><form id="settingsForm" class="form-grid"><label>Business name<input id="businessName" required maxlength="70" placeholder="My Business"></label><label>Owner / contact name<input id="ownerName" maxlength="70" placeholder="Your name"></label><label>Currency<select id="currency"><option value="USD">USD — US Dollar</option><option value="ZWL">ZWL — Zimbabwe Gold</option><option value="ZAR">ZAR — South African Rand</option><option value="GBP">GBP — Pound Sterling</option><option value="EUR">EUR — Euro</option></select></label><label>Business email<input id="businessEmail" type="email" placeholder="hello@example.com"></label><button class="primary" type="submit">Save profile</button></form></article><article class="panel settings-card"><h2>Data & privacy</h2><p class="muted">This starter runs in local demo mode. Data is stored in this browser on this device.</p><div class="notice"><b>Before inviting real customers</b><p>Connect Supabase using the setup guide. Never put a service-role key or payment secret in frontend code.</p></div><button class="secondary full" id="downloadBackup">↓ Download data backup</button><button class="danger-quiet full" id="resetData">Reset demo data</button></article></div></section>
+      <footer>SNOW SHADOW BUSINESS OS 2090 <span>Built for clearer business days.</span></footer>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="saleModal"><form class="modal" id="saleForm"><div class="modal-head"><div><p class="eyebrow">NEW TRANSACTION</p><h2>Record a sale</h2></div><button type="button" class="close" data-close>×</button></div><label>Description<input name="description" required maxlength="100" placeholder="e.g. Website design service"></label><div class="form-row"><label>Amount<input name="amount" type="number" min="0.01" step="0.01" required placeholder="0.00"></label><label>Date<input name="date" type="date" required></label></div><label>Customer (optional)<select name="customer" id="saleCustomer"><option value="">Walk-in / not specified</option></select></label><button class="primary full">Save sale</button></form></div>
+  <div class="modal-backdrop" id="productModal"><form class="modal" id="productForm"><div class="modal-head"><div><p class="eyebrow">CATALOGUE</p><h2>Add a product</h2></div><button type="button" class="close" data-close>×</button></div><label>Product name<input name="name" required maxlength="90" placeholder="Product name"></label><div class="form-row"><label>SKU<input name="sku" maxlength="30" placeholder="Optional"></label><label>Unit price<input name="price" type="number" min="0" step="0.01" required placeholder="0.00"></label></div><div class="form-row"><label>Quantity<input name="quantity" type="number" min="0" step="1" required value="1"></label><label>Low-stock alert at<input name="threshold" type="number" min="0" step="1" value="5"></label></div><button class="primary full">Save product</button></form></div>
+  <div class="modal-backdrop" id="customerModal"><form class="modal" id="customerForm"><div class="modal-head"><div><p class="eyebrow">CUSTOMER DIRECTORY</p><h2>Add a customer</h2></div><button type="button" class="close" data-close>×</button></div><label>Full name<input name="name" required maxlength="90" placeholder="Customer name"></label><label>Email<input name="email" type="email" maxlength="120" placeholder="name@example.com"></label><label>Phone<input name="phone" maxlength="35" placeholder="Phone number"></label><button class="primary full">Save customer</button></form></div>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="/app.js"></script>
+</body>
+</html>'''
+
+files["styles.css"] = r''':root{--bg:#07111f;--surface:#0d1b2d;--surface2:#112238;--line:#1d334c;--text:#edf5ff;--muted:#8da2ba;--blue:#5b9cff;--cyan:#5ce1e6;--purple:#9b8cff;--green:#5ed6a1;--orange:#ffb66b;--danger:#ff777e;--shadow:0 18px 55px #0003}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px}button,input,select{font:inherit}button{cursor:pointer}.app-shell{min-height:100vh}.sidebar{width:248px;position:fixed;inset:0 auto 0 0;background:#091626;border-right:1px solid var(--line);padding:25px 16px;display:flex;flex-direction:column;z-index:5}.brand{display:flex;align-items:center;gap:11px;color:var(--text);text-decoration:none;padding:0 8px 27px}.brand-mark{width:39px;height:39px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(135deg,#3d82f6,#5ce1e6);color:#07111f;font:700 17px 'Space Grotesk';box-shadow:0 6px 25px #438bff55}.brand-mark span{margin-left:-2px}.brand b{display:block;font:700 12px 'Space Grotesk';letter-spacing:1.1px}.brand small{display:block;font-size:9px;letter-spacing:2px;color:var(--muted);margin-top:4px}.brand em{font-style:normal;color:var(--cyan)}.workspace-switch{display:flex;align-items:center;gap:9px;background:var(--surface2);border:1px solid var(--line);padding:11px;border-radius:10px;font-size:12px;margin-bottom:26px}.workspace-dot{width:8px;height:8px;background:var(--green);border-radius:50%;box-shadow:0 0 12px var(--green)}.chevron{margin-left:auto;color:var(--muted)}.nav-label{font-size:9px;letter-spacing:1.8px;color:#617991;font-weight:700;padding:0 10px;margin:0 0 9px}.nav{display:grid;gap:4px;margin-bottom:25px}.nav-item{border:0;background:transparent;color:#91a7bf;text-align:left;padding:11px 12px;border-radius:9px;font-size:12px;display:flex;align-items:center;gap:12px}.nav-item span{font-size:17px;width:17px;text-align:center}.nav-item:hover,.nav-item.active{background:#17304b;color:#fff}.nav-item.active{box-shadow:inset 2px 0 var(--cyan)}.sidebar-bottom{margin-top:auto}.help-card{background:linear-gradient(145deg,#122d4a,#13213a);border:1px solid #23466a;border-radius:12px;padding:14px;margin-bottom:17px}.help-icon{color:var(--cyan);font-size:19px}.help-card b{display:block;margin:8px 0 5px;font-size:12px}.help-card p{font-size:10px;line-height:1.6;color:var(--muted);margin:0}.user-mini{border-top:1px solid var(--line);padding:17px 2px 0;display:flex;align-items:center;gap:9px}.avatar{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#1d3d60;color:var(--cyan);font-size:11px;font-weight:700}.user-mini b,.user-mini small{display:block;font-size:10px}.user-mini small{color:var(--muted);margin-top:4px}.user-mini button{margin-left:auto;border:0;background:none;color:var(--muted)}.main{margin-left:248px;min-height:100vh;padding:0 38px 24px;max-width:1700px}.topbar{height:76px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;margin-bottom:38px}.crumb{display:flex;gap:10px;align-items:center;color:var(--muted);font-size:11px}.crumb b{color:#38506a}.crumb strong{color:var(--text);font-weight:600}.top-actions{display:flex;align-items:center;gap:12px}.status-pill{font-size:9px;letter-spacing:1px;color:#9ab0c8;border:1px solid var(--line);padding:8px 10px;border-radius:30px;display:flex;align-items:center;gap:7px}.status-pill i{width:6px;height:6px;background:var(--orange);border-radius:50%}.icon-btn,.mobile-menu{background:var(--surface);border:1px solid var(--line);color:var(--text);border-radius:9px;padding:8px 11px}.mobile-menu{display:none}.primary,.secondary{border:0;border-radius:8px;padding:11px 15px;background:linear-gradient(110deg,#4b8cf6,#55c7e0);color:#061322;font-weight:700;font-size:11px;box-shadow:0 6px 18px #448fff25}.primary:hover{filter:brightness(1.1)}.primary.small{padding:9px 12px}.secondary{background:var(--surface2);border:1px solid var(--line);color:var(--text);box-shadow:none}.danger-quiet{background:transparent;border:1px solid #653743;color:#ff9ca2;border-radius:8px;padding:11px;font-size:11px}.page{display:none;animation:fade .25s ease}.page.active{display:block}@keyframes fade{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}.welcome-row,.page-heading{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:27px}.eyebrow{font-size:9px;letter-spacing:2px;color:var(--cyan);font-weight:700;margin:0 0 12px}.welcome-row h1,.page-heading h1{font:600 clamp(28px,4vw,43px)/1.12 'Space Grotesk';letter-spacing:-1.8px;margin:0}.welcome-row h1 span{color:#8ea8c3}.sub{color:var(--muted);font-size:12px;margin:11px 0 0}.date-chip{color:#a9bdd2;border:1px solid var(--line);background:var(--surface);padding:10px 13px;border-radius:8px;font-size:10px}.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}.stat-card,.panel{background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:18px}.stat-top{display:flex;align-items:center;justify-content:space-between;color:#a5b8cc;font-size:11px}.stat-icon{width:29px;height:29px;border-radius:9px;display:grid;place-items:center;font-size:15px}.blue{background:#183b68;color:#7eb2ff}.violet{background:#302858;color:#b6a7ff}.cyan{background:#153b43;color:#67e5e5}.orange{background:#483323;color:#ffc18a}.stat-card strong{font:600 26px 'Space Grotesk';display:block;margin:13px 0 5px;letter-spacing:-.5px}.muted{color:var(--muted);font-size:10px}.content-grid{display:grid;grid-template-columns:1.5fr 1fr;gap:15px;margin-bottom:16px}.panel-head{display:flex;justify-content:space-between;align-items:flex-start}.panel h2{font:600 14px 'Space Grotesk';margin:0}.panel-head p{margin:6px 0 0}.text-btn{border:0;background:none;color:var(--cyan);font-size:10px}.chart-wrap{height:210px;display:flex;gap:14px;margin-top:20px}.chart-y{display:flex;flex-direction:column;justify-content:space-between;color:#627a94;font-size:9px;padding:0 0 20px}.chart{flex:1;display:flex;align-items:flex-end;justify-content:space-around;border-bottom:1px solid #28415a;background:repeating-linear-gradient(to bottom,transparent 0,transparent 49px,#1a3046 50px);position:relative}.empty-chart{align-self:center;color:#657e98;font-size:10px}.bar{width:8%;min-width:12px;max-width:34px;background:linear-gradient(#5ce1e6,#4b8cf6);border-radius:5px 5px 0 0;position:relative;min-height:3px}.bar span{position:absolute;bottom:-19px;left:50%;transform:translateX(-50%);font-size:8px;color:#738aa3}.stack-list{display:grid;gap:10px;margin-top:19px}.stock-row{display:flex;align-items:center;gap:9px;padding:9px;background:#102238;border-radius:8px}.stock-symbol{width:29px;height:29px;border-radius:8px;background:#1c3956;display:grid;place-items:center;color:#83b9ff}.stock-row div:nth-child(2){flex:1}.stock-row b{display:block;font-size:10px}.stock-row small{color:var(--muted);font-size:9px}.stock-qty{font-size:10px;color:var(--orange)}.quick-panel{display:flex;align-items:center;justify-content:space-between;gap:20px}.quick-panel p{margin-bottom:0}.quick-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;flex:1;max-width:690px}.quick-actions button{background:#102238;border:1px solid #1e3b57;border-radius:9px;text-align:left;padding:12px;color:var(--text)}.quick-actions button:hover{border-color:#4d9bd1}.quick-actions span{display:block;color:var(--cyan);font-size:17px;margin-bottom:7px}.quick-actions b,.quick-actions small{display:block;font-size:9px}.quick-actions small{color:var(--muted);margin-top:4px}.table-panel{padding:0;overflow:hidden}.table-toolbar{display:flex;justify-content:space-between;align-items:center;padding:15px;border-bottom:1px solid var(--line)}input,select{background:#091827;border:1px solid #29415a;color:var(--text);border-radius:7px;padding:10px 11px;outline:none;min-width:0}input:focus,select:focus{border-color:#5b9cff;box-shadow:0 0 0 3px #5b9cff1a}.table-toolbar input{width:min(300px,70%);font-size:11px}.table-scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}th{text-align:left;color:#7089a2;font-size:8px;letter-spacing:1px;font-weight:700;padding:14px 16px;border-bottom:1px solid var(--line)}td{padding:14px 16px;border-bottom:1px solid #192d42;color:#c6d5e5;font-size:10px}tbody tr:last-child td{border-bottom:0}.right{text-align:right}.ref{color:var(--cyan);font-weight:700}.tag{display:inline-block;padding:5px 8px;border-radius:20px;font-size:8px;background:#153a31;color:#6ee0ae}.tag.low{background:#493421;color:#ffbd7d}.tag.pending{background:#342e50;color:#c1b5ff}.row-actions{border:0;background:transparent;color:#7fa9d1;font-size:16px}.empty-state{text-align:center;padding:35px 10px;color:#7189a1;font-size:11px}.settings-grid{display:grid;grid-template-columns:1.2fr 1fr;gap:15px}.settings-card h2{margin-bottom:8px}.form-grid{display:grid;gap:13px;margin-top:20px}.form-grid label,.modal label{display:grid;gap:7px;color:#9db2c9;font-size:10px}.form-grid input,.form-grid select,.modal input,.modal select{width:100%;font-size:11px}.form-grid .primary{justify-self:start}.notice{border:1px solid #31506d;background:#10243a;border-radius:9px;padding:13px;margin:20px 0}.notice b{font-size:10px;color:var(--cyan)}.notice p{font-size:10px;line-height:1.6;color:var(--muted);margin:7px 0 0}.full{width:100%;margin-top:10px}.report-stats{margin:0 0 15px}footer{border-top:1px solid var(--line);margin-top:35px;padding:17px 0;color:#536b84;font-size:8px;letter-spacing:1px}footer span{float:right;letter-spacing:0}.modal-backdrop{display:none;position:fixed;inset:0;background:#020914c9;backdrop-filter:blur(6px);z-index:20;align-items:center;justify-content:center;padding:15px}.modal-backdrop.open{display:flex}.modal{width:min(440px,100%);background:#0d1b2d;border:1px solid #2b4661;border-radius:15px;padding:22px;box-shadow:var(--shadow);display:grid;gap:14px}.modal-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:5px}.modal-head h2{font:600 21px 'Space Grotesk';margin:0}.close{border:0;background:#172b42;color:#a9bdd2;border-radius:7px;font-size:20px;width:30px;height:30px}.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.toast{position:fixed;bottom:22px;right:22px;background:#153a35;border:1px solid #2b7966;color:#a2f3d3;padding:12px 17px;border-radius:9px;font-size:11px;opacity:0;transform:translateY(10px);transition:.2s;pointer-events:none;z-index:50}.toast.show{opacity:1;transform:none}.light{--bg:#edf3f9;--surface:#fff;--surface2:#f2f6fb;--line:#d8e2ed;--text:#102238;--muted:#687e95}.light .sidebar{background:#f8fbff}.light .nav-item{color:#61758c}.light .nav-item.active,.light .nav-item:hover{background:#e3eef9;color:#17304b}.light input,.light select{background:#f7faff;color:#102238}.light .stock-row,.light .quick-actions button{background:#f3f7fb;color:#102238}.light .notice{background:#f0f7ff}.light td{color:#314960}.light .brand{color:#102238}@media(max-width:1050px){.main{padding:0 22px 20px}.sidebar{width:220px}.main{margin-left:220px}.stats-grid{grid-template-columns:repeat(2,1fr)}.quick-panel{align-items:flex-start;flex-direction:column}.quick-actions{max-width:none;width:100%}}@media(max-width:720px){.sidebar{transform:translateX(-100%);transition:.25s;width:250px;box-shadow:var(--shadow)}.sidebar.open{transform:none}.main{margin-left:0;padding:0 15px 20px}.topbar{height:62px;margin-bottom:25px}.mobile-menu{display:block}.crumb{margin-right:auto;margin-left:10px}.top-actions{gap:6px}.status-pill{display:none}.top-actions .primary{font-size:9px;padding:9px}.welcome-row{align-items:flex-start;gap:10px}.date-chip{font-size:8px}.content-grid,.settings-grid{grid-template-columns:1fr}.quick-actions{grid-template-columns:repeat(2,1fr)}.page-heading{align-items:flex-start;gap:12px}.page-heading .primary,.page-heading .secondary{white-space:nowrap}.stats-grid{gap:9px}.stat-card{padding:13px}.stat-card strong{font-size:21px}.panel{padding:14px}.table-panel{padding:0}.welcome-row h1{font-size:31px}.form-row{grid-template-columns:1fr 1fr}footer span{float:none;display:block;margin-top:6px}}'''
+files["app.js"] = r'''/* SNOW SHADOW BUSINESS OS 2090 — local-first starter.
+   For production multi-user storage, follow README and configure Supabase. */
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const KEY = "snow-shadow-business-os-v1";
+const today = () => new Date().toISOString().slice(0,10);
+const id = prefix => prefix + "-" + Math.random().toString(36).slice(2,8).toUpperCase();
+let data = load();
+function load(){try{return JSON.parse(localStorage.getItem(KEY)) || seed()}catch{return seed()}}
+function seed(){return {profile:{name:"My Business",owner:"Workspace owner",currency:"USD",email:""},sales:[],products:[],customers:[],invoices:[]}}
+function save(){localStorage.setItem(KEY,JSON.stringify(data));render()}
+function money(n){return new Intl.NumberFormat(undefined,{style:"currency",currency:data.profile.currency||"USD"}).format(Number(n)||0)}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2300)}
+function go(view){$$(".page").forEach(p=>p.classList.toggle("active",p.id==="view-"+view));$$(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===view));$("#pageName").textContent=view[0].toUpperCase()+view.slice(1);$("#sidebar").classList.remove("open");render()}
+function render(){
+ $("#workspaceName").textContent=data.profile.name||"My Workspace";$("#businessName").value=data.profile.name||"";$("#ownerName").value=data.profile.owner||"";$("#currency").value=data.profile.currency||"USD";$("#businessEmail").value=data.profile.email||"";
+ $("#userName").textContent=data.profile.owner||"Workspace owner";$("#userAvatar").textContent=(data.profile.owner||"SS").split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase();
+ const revenue=data.sales.reduce((s,x)=>s+Number(x.amount),0),low=data.products.filter(p=>Number(p.quantity)<=Number(p.threshold)).length;
+ $("#statRevenue").textContent=money(revenue);$("#statSales").textContent=data.sales.length;$("#statProducts").textContent=data.products.length;$("#statCustomers").textContent=data.customers.length;
+ $("#reportRevenue").textContent=money(revenue);$("#reportAverage").textContent=money(data.sales.length?revenue/data.sales.length:0);$("#reportLow").textContent=low;$("#reportCustomers").textContent=data.customers.length;
+ $("#reportSummary").textContent=`You have recorded ${data.sales.length} sale(s), ${data.products.length} product(s), and ${data.customers.length} customer(s). Revenue recorded: ${money(revenue)}.`;
+ const sales=[...data.sales].sort((a,b)=>b.date.localeCompare(a.date));
+ $("#salesCount").textContent=`${sales.length} record(s)`;
+ const q=($("#salesSearch")?.value||"").toLowerCase();
+ $("#salesTable").innerHTML=sales.filter(x=>(x.description+" "+x.ref).toLowerCase().includes(q)).map(x=>`<tr><td class="ref">${esc(x.ref)}</td><td>${esc(x.description)}</td><td>${esc(x.date)}</td><td><span class="tag">Recorded</span></td><td class="right">${money(x.amount)}</td><td><button class="row-actions" data-delete="sale" data-id="${esc(x.id)}" aria-label="Delete sale">×</button></td></tr>`).join("")||emptyRow(6,"No sales recorded yet.");
+ const pq=($("#productsSearch")?.value||"").toLowerCase();
+ $("#productsCount").textContent=`${data.products.length} product(s)`;
+ $("#productsTable").innerHTML=data.products.filter(p=>(p.name+" "+p.sku).toLowerCase().includes(pq)).map(p=>`<tr><td><b>${esc(p.name)}</b></td><td>${esc(p.sku||"—")}</td><td>${money(p.price)}</td><td>${p.quantity}</td><td><span class="tag ${Number(p.quantity)<=Number(p.threshold)?"low":""}">${Number(p.quantity)<=Number(p.threshold)?"Restock soon":"In stock"}</span></td><td><button class="row-actions" data-delete="product" data-id="${esc(p.id)}" aria-label="Delete product">×</button></td></tr>`).join("")||emptyRow(6,"No products yet. Add your first product.");
+ const cq=($("#customersSearch")?.value||"").toLowerCase();
+ $("#customersCount").textContent=`${data.customers.length} customer(s)`;
+ $("#customersTable").innerHTML=data.customers.filter(c=>(c.name+" "+c.email+" "+c.phone).toLowerCase().includes(cq)).map(c=>`<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.email||"—")}</td><td>${esc(c.phone||"—")}</td><td>${esc(c.added)}</td><td><button class="row-actions" data-delete="customer" data-id="${esc(c.id)}" aria-label="Delete customer">×</button></td></tr>`).join("")||emptyRow(5,"No customers added yet.");
+ $("#saleCustomer").innerHTML='<option value="">Walk-in / not specified</option>'+data.customers.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("");
+ $("#stockWatch").innerHTML=data.products.filter(p=>Number(p.quantity)<=Number(p.threshold)).slice(0,5).map(p=>`<div class="stock-row"><div class="stock-symbol">▦</div><div><b>${esc(p.name)}</b><small>Threshold: ${p.threshold}</small></div><span class="stock-qty">${p.quantity} left</span></div>`).join("")||'<div class="empty-state">All clear. No low-stock alerts.</div>';
+ drawChart(sales);
+ $("#invoicesTable").innerHTML=data.invoices.map(i=>`<tr><td class="ref">${esc(i.ref)}</td><td>${esc(i.customerName)}</td><td>${esc(i.date)}</td><td><span class="tag pending">Draft</span></td><td class="right">${money(i.amount)}</td><td><button class="row-actions" data-invoice="${esc(i.id)}" aria-label="Print invoice">↗</button></td></tr>`).join("")||emptyRow(6,"No invoices yet. Create one from a customer and sale.");
+}
+function emptyRow(n,msg){return `<tr><td colspan="${n}"><div class="empty-state">${msg}</div></td></tr>`}
+function drawChart(sales){const el=$("#revenueChart");if(!sales.length){el.innerHTML='<div class="empty-chart">Add your first sale to see activity here.</div>';return}const days=[];for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const key=d.toISOString().slice(0,10);days.push({key,label:d.toLocaleDateString(undefined,{weekday:"short"}),value:sales.filter(s=>s.date===key).reduce((a,s)=>a+Number(s.amount),0)})}const max=Math.max(...days.map(d=>d.value),1);el.innerHTML=days.map(d=>`<div class="bar" style="height:${Math.max(3,d.value/max*88)}%"><span>${d.label}</span></div>`).join("")}
+function openModal(name){const m=$("#"+name);if(m){m.classList.add("open");const date=m.querySelector('[name="date"]');if(date&&!date.value)date.value=today()}}
+function closeModals(){$$(".modal-backdrop").forEach(m=>m.classList.remove("open"))}
+$$("[data-view]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.view)));
+$$("[data-open]").forEach(b=>b.addEventListener("click",()=>openModal(b.dataset.open)));
+$$("[data-close]").forEach(b=>b.addEventListener("click",closeModals));
+$$(".modal-backdrop").forEach(m=>m.addEventListener("click",e=>{if(e.target===m)closeModals()}));
+$("#saleForm").addEventListener("submit",e=>{e.preventDefault();const f=new FormData(e.currentTarget);data.sales.push({id:id("sale"),ref:id("SS"),description:f.get("description").trim(),amount:Number(f.get("amount")),date:f.get("date"),customer:f.get("customer")});e.currentTarget.reset();closeModals();save();toast("Sale recorded successfully.")});
+$("#productForm").addEventListener("submit",e=>{e.preventDefault();const f=new FormData(e.currentTarget);data.products.push({id:id("prd"),name:f.get("name").trim(),sku:f.get("sku").trim(),price:Number(f.get("price")),quantity:Number(f.get("quantity")),threshold:Number(f.get("threshold"))});e.currentTarget.reset();closeModals();save();toast("Product added to catalogue.")});
+$("#customerForm").addEventListener("submit",e=>{e.preventDefault();const f=new FormData(e.currentTarget);data.customers.push({id:id("cus"),name:f.get("name").trim(),email:f.get("email").trim(),phone:f.get("phone").trim(),added:today()});e.currentTarget.reset();closeModals();save();toast("Customer added.")});
+$("#settingsForm").addEventListener("submit",e=>{e.preventDefault();data.profile={name:$("#businessName").value.trim(),owner:$("#ownerName").value.trim(),currency:$("#currency").value,email:$("#businessEmail").value.trim()};save();toast("Business profile saved.")});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-delete]");if(b){const type=b.dataset.delete;const key=type==="sale"?"sales":type==="product"?"products":"customers";if(confirm("Delete this record?")){data[key]=data[key].filter(x=>x.id!==b.dataset.id);save();toast("Record deleted.")}}});
+["salesSearch","productsSearch","customersSearch"].forEach(id=>$("#"+id).addEventListener("input",render));
+$("#newInvoiceBtn").addEventListener("click",()=>{if(!data.customers.length){toast("Add a customer first to create an invoice.");go("customers");return}const customer=data.customers[0];const amount=data.sales.length?Number(data.sales[data.sales.length-1].amount):0;if(!amount){toast("Record a sale first so the invoice has an amount.");go("sales");return}const invoice={id:id("inv"),ref:id("INV"),customerName:customer.name,date:today(),amount};data.invoices.push(invoice);save();printInvoice(invoice);toast("Invoice created.")});
+function printInvoice(i){const w=window.open("","_blank");if(!w){toast("Allow pop-ups to print the invoice.");return}w.document.write(`<html><head><title>${esc(i.ref)}</title><style>body{font:15px Arial;padding:50px;color:#172b40}h1{color:#2365a8}table{width:100%;border-collapse:collapse;margin-top:30px}td{padding:12px;border-bottom:1px solid #ddd}.total{text-align:right;font-size:22px;font-weight:bold;margin-top:30px}</style></head><body><h1>${esc(data.profile.name)}</h1><p>${esc(data.profile.email)}</p><h2>INVOICE ${esc(i.ref)}</h2><p>Date: ${esc(i.date)}<br>Bill to: ${esc(i.customerName)}</p><table><tr><td>Description</td><td>Amount</td></tr><tr><td>Business service / sale</td><td>${money(i.amount)}</td></tr></table><div class="total">Total: ${money(i.amount)}</div><p>Thank you for your business.</p><script>window.print()<\/script></body></html>`);w.document.close()}
+$("#exportBtn").addEventListener("click",()=>{const rows=[["Reference","Description","Date","Amount"],...data.sales.map(s=>[s.ref,s.description,s.date,s.amount])];download("sales-report.csv",rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n"),"text/csv");toast("Sales CSV exported.")});
+$("#downloadBackup").addEventListener("click",()=>download("snow-shadow-backup.json",JSON.stringify(data,null,2),"application/json"));
+function download(name,content,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();URL.revokeObjectURL(a.href)}
+$("#resetData").addEventListener("click",()=>{if(confirm("This will erase all data stored in this browser. Continue?")){data=seed();save();toast("Demo workspace reset.")}});
+$("#themeBtn").addEventListener("click",()=>document.body.classList.toggle("light"));
+$("#menuBtn").addEventListener("click",()=>$("#sidebar").classList.toggle("open"));
+$("#signOutBtn").addEventListener("click",()=>toast("Local demo mode has no account session."));
+$("#todayLabel").textContent=new Date().toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric",year:"numeric"});
+fetch("/.netlify/functions/health").then(r=>r.ok?r.json():null).then(x=>{if(x?.status==="ok")$("#syncLabel").textContent="Netlify functions ready"}).catch(()=>{});
+render();'''
+
+files["netlify.toml"] = r'''[build]
+  publish = "."
+  functions = "netlify/functions"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    X-Frame-Options = "DENY"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+
+[[redirects]]
+  from = "/api/health"
+  to = "/.netlify/functions/health"
+  status = 200'''
+files["netlify/functions/health.js"] = r'''exports.handler = async () => ({
+  statusCode: 200,
+  headers: { "content-type": "application/json", "cache-control": "no-store" },
+  body: JSON.stringify({ status: "ok", app: "SNOW SHADOW BUSINESS OS 2090" })
+});'''
+files["database-schema.sql"] = r'''-- Supabase PostgreSQL schema for a multi-user workspace.
+-- Run in Supabase SQL Editor. Row Level Security is enabled on every business table.
+create extension if not exists pgcrypto;
+
+create table if not exists public.businesses (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users(id) on delete cascade,
+  name text not null,
+  owner_name text,
+  email text,
+  currency text not null default 'USD',
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.products (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses(id) on delete cascade,
+  name text not null,
+  sku text,
+  price numeric(12,2) not null default 0 check (price >= 0),
+  quantity integer not null default 0 check (quantity >= 0),
+  threshold integer not null default 5 check (threshold >= 0),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.customers (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses(id) on delete cascade,
+  name text not null,
+  email text,
+  phone text,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.sales (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses(id) on delete cascade,
+  customer_id uuid references public.customers(id) on delete set null,
+  reference text not null,
+  description text not null,
+  amount numeric(12,2) not null check (amount >= 0),
+  sold_on date not null default current_date,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.invoices (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses(id) on delete cascade,
+  customer_id uuid references public.customers(id) on delete set null,
+  reference text not null,
+  amount numeric(12,2) not null check (amount >= 0),
+  status text not null default 'draft' check (status in ('draft','sent','paid','void')),
+  created_at timestamptz not null default now()
+);
+
+alter table public.businesses enable row level security;
+alter table public.products enable row level security;
+alter table public.customers enable row level security;
+alter table public.sales enable row level security;
+alter table public.invoices enable row level security;
+
+-- Users can access a business only when they own it.
+create policy "owners manage own business" on public.businesses
+for all using (owner_id = auth.uid()) with check (owner_id = auth.uid());
+
+-- Child rows inherit access through the owning business.
+create policy "owners manage own products" on public.products
+for all using (exists (select 1 from public.businesses b where b.id = business_id and b.owner_id = auth.uid()))
+with check (exists (select 1 from public.businesses b where b.id = business_id and b.owner_id = auth.uid()));
+
+create policy "owners manage own customers" on public.customers
+for all using (exists (select 1 from public.businesses b where b.id = business_id and b.owner_id = auth.uid()))
+with check (exists (select 1 from public.businesses b where b.id = business_id and b.owner_id = auth.uid()));
+
+create policy "owners manage own sales" on public.sales
+for all using (exists (select 1 from public.businesses b where b.id = business_id and b.owner_id = auth.uid()))
+with check (exists (select 1 from public.businesses b where b.id = business_id and b.owner_id = auth.uid()));
+
+create policy "owners manage own invoices" on public.invoices
+for all using (exists (select 1 from public.businesses b where b.id = business_id and b.owner_id = auth.uid()))
+with check (exists (select 1 from public.businesses b where b.id = business_id and b.owner_id = auth.uid()));
+
+create index if not exists products_business_idx on public.products(business_id);
+create index if not exists customers_business_idx on public.customers(business_id);
+create index if not exists sales_business_date_idx on public.sales(business_id, sold_on desc);
+create index if not exists invoices_business_idx on public.invoices(business_id);'''
+files["README.md"] = r'''# SNOW SHADOW BUSINESS OS 2090
+
+A responsive, local-first business management starter designed for Netlify.
+
+## Included
+- Overview dashboard and revenue activity chart
+- Sales, product/stock, and customer records
+- Low-stock alerts
+- Basic invoice draft and print view
+- CSV sales export and JSON data backup
+- Business profile and currency selection
+- Responsive mobile layout and light/dark theme
+- Netlify Function health endpoint
+- Supabase SQL schema with Row Level Security policies for a future multi-user deployment
+
+## Deploy the demo to Netlify
+1. Extract this ZIP.
+2. Create a new GitHub repository and upload all files/folders in this project.
+3. In Netlify, choose **Add new site → Import an existing project**, connect the repository, and deploy.
+4. Build command can stay empty. Publish directory is `.`.
+5. Open the deployed URL. The demo works without an account or API key.
+
+You can also drag the extracted folder into Netlify Drop for a quick static demo. For ongoing updates, Git deployment is better.
+
+## Important: demo vs production
+The deployed starter is currently a **single-browser demo**. Records are saved in that browser's localStorage and are not shared between devices or users. It is not yet a production multi-tenant SaaS.
+
+To launch for many users:
+1. Create a Supabase project.
+2. Open SQL Editor and run `database-schema.sql`.
+3. Add Supabase Auth (email verification and password reset).
+4. Configure the Supabase URL and anon/publishable key as public frontend configuration.
+5. Update the app data layer to read/write rows through Supabase, always filtering by the signed-in user's business ID. Keep RLS enabled; never use a service-role key in browser code.
+6. Add server-side validation, rate limits, audit logging, backups, and tests before handling real business records.
+
+This package deliberately does not pretend to provide cloud accounts, cross-device sync, payment collection, or production security. Those require the above integrations and testing.
+
+## Environment variables
+The included health function needs no secrets. When you add backend integrations, set secrets in **Netlify → Site configuration → Environment variables**. Never commit secrets to GitHub.
+
+## Payment integrations
+Payment features are not active in this starter. For a real launch, have the business owner/adult account holder work directly with payment providers to confirm eligibility, supported country, settlement currency, fees, and compliance. Create checkout sessions on a trusted server function; never trust a browser-only “payment successful” flag.
+
+## Currency
+The currency selector changes display formatting only. It does not convert money or fetch exchange rates.
+
+## Safety and data
+Do not enter real customer personal data into the demo. Local browser storage is not encrypted and can be cleared by the browser. Use a properly configured database with access controls before real-world use.
+
+## Project files
+- `index.html` — app structure
+- `styles.css` — responsive visual design
+- `app.js` — demo functionality
+- `netlify.toml` — Netlify configuration
+- `netlify/functions/health.js` — health check function
+- `database-schema.sql` — starter Supabase schema and RLS
+'''
+
+for name, content in files.items():
+    path = os.path.join(base, name)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(content)
+
+zip_path = "/mnt/data/SNOW_SHADOW_BUSINESS_OS_2090.zip"
+with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
+    for root, _, names in os.walk(base):
+        for name in names:
+            full = os.path.join(root, name)
+            z.write(full, os.path.relpath(full, base))
+print(f"Created {zip_path} with {len(files)} project files.")
